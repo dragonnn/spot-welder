@@ -34,6 +34,8 @@ rtt-target = { version = "0.6.2", features = ["defmt"] }
 #bt-hci = "0.6.0"
 embassy-executor = { version = "0.9.1", features = ["defmt"] }
 embassy-time = { version = "0.5.0", features = ["defmt"] }
+embassy-sync = "0.7.2"
+embassy-embedded-hal = "0.5.0"
 #esp-radio = { version = "0.17.0", features = [
 #  "ble",
 #  "coex",
@@ -59,6 +61,12 @@ embassy-time = { version = "0.5.0", features = ["defmt"] }
 #] }
 #trouble-host = { version = "0.5.0", features = ["gatt"] }
 
+ssd1306 = { version = "0.10.0", features = ["async"] }
+embedded-graphics = "0.8.1"
+display-interface = { version = "0.5.0", features = ["defmt-03"] }
+heapless = { version = "0.9.1", features = ["defmt"] }
+embassy-futures = "0.1.2"
+
 critical-section = "1.2.0"
 static_cell      = "2.1.1"
 
@@ -76,3 +84,9 @@ incremental      = false
 lto              = 'fat'
 opt-level        = 's'
 overflow-checks  = false
+
+[patch.crates-io]
+esp-hal = { git = "https://github.com/esp-rs/esp-hal/" }
+esp-alloc = { git = "https://github.com/esp-rs/esp-hal/" }
+esp-rtos = { git = "https://github.com/esp-rs/esp-hal/" }
+esp-bootloader-esp-idf = { git = "https://github.com/esp-rs/esp-hal/" }

@@ -21,9 +21,31 @@ use esp_hal::clock::CpuClock;
 use esp_hal::gpio::{Level, Output, OutputConfig};
 use esp_hal::timer::timg::TimerGroup;
 
+use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
+use ssd1306::mode::BufferedGraphicsModeAsync;
+use ssd1306::{I2CDisplayInterface, Ssd1306Async, prelude::*};
+
 use panic_rtt_target as _;
 
+use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
+use embassy_sync::mutex::Mutex;
+use static_cell::StaticCell;
+
+mod display;
+
 extern crate alloc;
+
+pub type BoardDisplay = Ssd1306Async<
+    I2CInterface<
+        I2cDevice<
+            'static,
+            CriticalSectionRawMutex,
+            esp_hal::i2c::master::I2c<'static, esp_hal::Async>,
+        >,
+    >,
+    DisplaySize128x32,
+    BufferedGraphicsModeAsync<DisplaySize128x32>,
+>;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
 // For more information see: <https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/app_image_format.html#application-description>
@@ -67,7 +89,34 @@ async fn main(spawner: Spawner) -> ! {
     // TODO: Spawn some tasks
     let _ = spawner;
 
+    let scl = peripherals.GPIO0;
+    let sda = peripherals.GPIO1;
+
+    let i2c =
+        esp_hal::i2c::master::I2c::new(peripherals.I2C0, esp_hal::i2c::master::Config::default())
+            .unwrap()
+            .with_scl(scl)
+            .with_sda(sda)
+            .into_async();
+
+    static I2C: StaticCell<
+        Mutex<CriticalSectionRawMutex, esp_hal::i2c::master::I2c<'static, esp_hal::Async>>,
+    > = StaticCell::new();
+
+    let i2c = I2C.init(Mutex::new(i2c));
+
+    let display_i2c = I2cDevice::new(i2c);
+    let display_interface = I2CDisplayInterface::new(display_i2c);
+    let display: BoardDisplay = Ssd1306Async::new(
+        display_interface,
+        DisplaySize128x32,
+        DisplayRotation::Rotate180,
+    )
+    .into_buffered_graphics_mode();
+
     let mut led = Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default());
+
+    spawner.must_spawn(display::task(display));
 
     loop {
         info!("Hello world!");
