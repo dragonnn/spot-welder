@@ -67,6 +67,12 @@ display-interface = { version = "0.5.0", features = ["defmt-03"] }
 heapless = { version = "0.9.1", features = ["defmt"] }
 embassy-futures = "0.1.2"
 
+embedded-storage = "0.3.1"
+ekv = { git = "https://github.com/embassy-rs/ekv/", features = ["max-page-count-512", "defmt"] }
+esp-storage = { version = "0.8.1", features = ["esp32c3", "defmt"] }
+postcard = { version = "1.1.3", features = ["alloc"] }
+serde = { version = "1.0.228", features = ["derive", "alloc"], default-features = false }
+
 critical-section = "1.2.0"
 static_cell      = "2.1.1"
 
@@ -90,3 +96,4 @@ esp-hal = { git = "https://github.com/esp-rs/esp-hal/" }
 esp-alloc = { git = "https://github.com/esp-rs/esp-hal/" }
 esp-rtos = { git = "https://github.com/esp-rs/esp-hal/" }
 esp-bootloader-esp-idf = { git = "https://github.com/esp-rs/esp-hal/" }
+esp-storage = { git = "https://github.com/esp-rs/esp-hal/" }

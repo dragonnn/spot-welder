@@ -1,5 +1,5 @@
 [target.riscv32imc-unknown-none-elf]
-runner = "probe-rs run --chip=esp32c3 --preverify --always-print-stacktrace --no-location --catch-hardfault --connect-under-reset"
+runner = "probe-rs run --chip=esp32c3 --preverify --always-print-stacktrace --no-location --catch-hardfault --connect-under-reset --idf-partition-table partitions.csv"
 
 [env]
 DEFMT_LOG="info"

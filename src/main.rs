@@ -18,6 +18,7 @@ use defmt::info;
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Timer};
 use esp_hal::clock::CpuClock;
+use esp_hal::gpio::{Input, InputConfig, Pull};
 use esp_hal::gpio::{Level, Output, OutputConfig};
 use esp_hal::timer::timg::TimerGroup;
 
@@ -31,7 +32,21 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::mutex::Mutex;
 use static_cell::StaticCell;
 
+mod buttons;
+mod config;
 mod display;
+mod storage;
+
+macro_rules! mk_static {
+    ($t:ty,$val:expr) => {{
+        static STATIC_CELL: static_cell::StaticCell<$t> = static_cell::StaticCell::new();
+        #[deny(unused_attributes)]
+        let x = STATIC_CELL.uninit().write(($val));
+        x
+    }};
+}
+
+pub(crate) use mk_static;
 
 extern crate alloc;
 
@@ -116,14 +131,46 @@ async fn main(spawner: Spawner) -> ! {
 
     let mut led = Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default());
 
+    let mut out = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
+
+    let button0 = Input::new(
+        peripherals.GPIO9,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    let button1 = Input::new(
+        peripherals.GPIO10,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    let button2 = Input::new(
+        peripherals.GPIO20,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    let button3 = Input::new(
+        peripherals.GPIO21,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    let weld_button = Input::new(
+        peripherals.GPIO7,
+        InputConfig::default().with_pull(Pull::Up),
+    );
+
+    let storage = storage::init(peripherals.FLASH).await;
+
+    spawner.must_spawn(buttons::task(button0, button1, button2, button3));
     spawner.must_spawn(display::task(display));
 
     loop {
         info!("Hello world!");
-        Timer::after(Duration::from_secs(1)).await;
+        Timer::after(Duration::from_secs(10)).await;
         led.set_high();
-        Timer::after(Duration::from_secs(1)).await;
+        out.set_high();
+        Timer::after(Duration::from_secs(10)).await;
         led.set_low();
+        out.set_low();
     }
 
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.0.0/examples
