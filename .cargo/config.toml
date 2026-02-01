@@ -1,9 +1,9 @@
 [target.riscv32imc-unknown-none-elf]
-runner = "probe-rs run --chip=esp32c3 --preverify --always-print-stacktrace --no-location --catch-hardfault --connect-under-reset --idf-partition-table partitions.csv"
+runner = "probe-rs run --chip=esp32c3 --preverify --always-print-stacktrace --catch-hardfault --connect-under-reset --idf-partition-table partitions.csv"
 
 [env]
 DEFMT_LOG="info"
-ESP_RTOS_CONFIG_TICK_RATE_HZ = "100"
+ESP_RTOS_CONFIG_TICK_RATE_HZ = "500"
 
 [build]
 rustflags = [

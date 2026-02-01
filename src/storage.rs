@@ -14,11 +14,11 @@ use defmt::*;
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::Config;
+
 #[derive(Serialize, Deserialize)]
-pub enum Key<'a> {
-    Wifi(&'a str),
-    TransitionState,
-    IndicatorsState,
+pub enum Key {
+    Config,
 }
 
 #[derive(Debug)]
@@ -162,7 +162,7 @@ pub struct Storage {
 impl Storage {
     pub async fn save<'a, T: serde::Serialize>(
         &self,
-        key: &'a Key<'a>,
+        key: &'a Key,
         value: &'a T,
     ) -> Result<(), StorageError> {
         let mut key = postcard::to_allocvec(key).expect("failed serializing key to postcard");
@@ -181,7 +181,7 @@ impl Storage {
 
     pub async fn read<'a, T: serde::de::DeserializeOwned>(
         &self,
-        key: &'a Key<'a>,
+        key: &'a Key,
     ) -> Result<T, StorageError> {
         let mut key = postcard::to_allocvec(key).expect("failed serializing key to postcard");
 

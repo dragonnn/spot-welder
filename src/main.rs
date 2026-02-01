@@ -32,10 +32,12 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::mutex::Mutex;
 use static_cell::StaticCell;
 
+mod adc;
 mod buttons;
 mod config;
 mod display;
 mod storage;
+mod welding;
 
 macro_rules! mk_static {
     ($t:ty,$val:expr) => {{
@@ -50,7 +52,7 @@ pub(crate) use mk_static;
 
 extern crate alloc;
 
-pub type BoardDisplay = Ssd1306Async<
+pub type Display = Ssd1306Async<
     I2CInterface<
         I2cDevice<
             'static,
@@ -60,6 +62,14 @@ pub type BoardDisplay = Ssd1306Async<
     >,
     DisplaySize128x32,
     BufferedGraphicsModeAsync<DisplaySize128x32>,
+>;
+
+pub type Adc =
+    esp_hal::analog::adc::Adc<'static, esp_hal::peripherals::ADC1<'static>, esp_hal::Async>;
+
+pub type BatteryPin = esp_hal::analog::adc::AdcPin<
+    esp_hal::peripherals::GPIO4<'static>,
+    esp_hal::peripherals::ADC1<'static>,
 >;
 
 // This creates a default app-descriptor required by the esp-idf bootloader.
@@ -122,16 +132,16 @@ async fn main(spawner: Spawner) -> ! {
 
     let display_i2c = I2cDevice::new(i2c);
     let display_interface = I2CDisplayInterface::new(display_i2c);
-    let display: BoardDisplay = Ssd1306Async::new(
+    let display: Display = Ssd1306Async::new(
         display_interface,
         DisplaySize128x32,
         DisplayRotation::Rotate180,
     )
     .into_buffered_graphics_mode();
 
-    let mut led = Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default());
+    let led = Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default());
 
-    let mut out = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
+    let welding_out = Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default());
 
     let button0 = Input::new(
         peripherals.GPIO9,
@@ -158,20 +168,26 @@ async fn main(spawner: Spawner) -> ! {
         InputConfig::default().with_pull(Pull::Up),
     );
 
+    let mut adc_config = esp_hal::analog::adc::AdcConfig::default();
+
+    let battery_pin =
+        adc_config.enable_pin(peripherals.GPIO4, esp_hal::analog::adc::Attenuation::_11dB);
+
+    let adc = esp_hal::analog::adc::Adc::new(peripherals.ADC1, adc_config).into_async();
+
     let storage = storage::init(peripherals.FLASH).await;
 
+    let config: config::Config = storage
+        .read(&storage::Key::Config)
+        .await
+        .unwrap_or_default();
+
+    config::set_config(config).await;
+
     spawner.must_spawn(buttons::task(button0, button1, button2, button3));
-    spawner.must_spawn(display::task(display));
+    spawner.must_spawn(display::task(display, storage));
+    spawner.must_spawn(adc::task(adc, battery_pin));
 
-    loop {
-        info!("Hello world!");
-        Timer::after(Duration::from_secs(10)).await;
-        led.set_high();
-        out.set_high();
-        Timer::after(Duration::from_secs(10)).await;
-        led.set_low();
-        out.set_low();
-    }
-
+    welding::task(weld_button, welding_out, led, storage).await;
     // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.0.0/examples
 }
